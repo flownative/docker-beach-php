@@ -48,7 +48,8 @@ build_create_user() {
 # @return void
 #
 build_tools() {
-    packages_install netcat-traditional vim less curl locales locales-all mariadb-client ghostscript gpg gpg-agent unzip nano htop bat hostname ncurses-bin
+    # gpg(-agent) on request for queo/bkk project
+    packages_install netcat-openbsd vim less curl locales locales-all mariadb-client ghostscript gpg gpg-agent unzip nano htop bat hostname ncurses-bin
 }
 
 # ---------------------------------------------------------------------------------------
@@ -58,6 +59,45 @@ build_tools() {
 #
 build_image_optimizers() {
     packages_install optipng pngcrush pngquant gifsicle libjpeg-turbo-progs jpegoptim webp libavif-bin
+    build_remove_webp_viewer
+}
+
+# ---------------------------------------------------------------------------------------
+# build_remove_webp_viewer() - Remove vwebp and the OpenGL stack it depends on
+#
+# Of the webp tools, only the desktop viewer vwebp needs GLUT, which pulls
+# in Mesa, Vulkan and LLVM: a few dozen packages, over 150 MB, of no use in
+# a container. A placeholder package takes the place of the GLUT library,
+# so that APT can remove the stack without breaking the webp package.
+#
+# @return void
+#
+build_remove_webp_viewer() {
+    local -r placeholder_path="$(mktemp -d)"
+    local glut_package
+    local glut_version
+
+    info "🛠 Beach: Removing vwebp and the OpenGL stack"
+
+    glut_package=$(dpkg-query --show --showformat '${Depends}' webp | grep -o 'libglut[^ ,]*')
+    glut_version=$(dpkg-query --show --showformat '${Version}' "${glut_package}")
+
+    mkdir -p "${placeholder_path}/DEBIAN"
+    cat >"${placeholder_path}/DEBIAN/control" <<-EOM
+		Package: flownative-no-glut
+		Version: 1.0
+		Architecture: all
+		Maintainer: Flownative
+		Provides: ${glut_package} (= ${glut_version})
+		Conflicts: ${glut_package}
+		Replaces: ${glut_package}
+		Description: Placeholder for ${glut_package}, which only vwebp needs
+	EOM
+    dpkg-deb --build "${placeholder_path}" "${placeholder_path}.deb" 1>$(debug_device)
+
+    apt-get install -y "${placeholder_path}.deb" 1>$(debug_device)
+    apt-get autoremove --purge -y 1>$(debug_device)
+    rm -rf /usr/bin/vwebp "${placeholder_path}" "${placeholder_path}.deb"
 }
 
 # ---------------------------------------------------------------------------------------
@@ -127,6 +167,57 @@ build_strip_setuid() {
 }
 
 # ---------------------------------------------------------------------------------------
+# build_installed_packages() - Print the names of installed packages matching patterns
+#
+# @arg dpkg-query package name patterns, such as 'perl-modules-*'
+# @return void
+#
+build_installed_packages() {
+    dpkg-query --show --showformat '${db:Status-Abbrev} ${Package}\n' "$@" 2>/dev/null \
+        | awk '$1 == "ii" { print $2 }' || true
+}
+
+# ---------------------------------------------------------------------------------------
+# build_remove_package_management() - Remove APT, debconf and Perl
+#
+# No image is built on top of this one, and the container never installs
+# packages at runtime, so the package management tooling only adds attack
+# surface. The packages are purged with dpkg, because APT cannot remove
+# itself, and with --force-depends, because the remaining packages
+# declare dependencies on debconf, adduser or Perl that only their
+# maintainer scripts need.
+#
+# Patterns instead of names find versioned packages such as libapt-pkg7.0
+# or perl-modules-5.40 in every Debian release.
+#
+# dpkg and its database stay: scanners such as Trivy read
+# /var/lib/dpkg/status to find out which package versions are installed.
+#
+# @return void
+#
+build_remove_package_management() {
+    info "🛠 Beach: Removing APT, debconf and Perl"
+
+    # dpkg does not keep the given order, so the packages whose maintainer
+    # scripts need debconf go in a run of their own, before debconf:
+    dpkg --purge --force-remove-essential --force-depends \
+        $(build_installed_packages apt 'libapt-pkg*' sqv debian-archive-keyring ucf adduser init-system-helpers) \
+        1>$(debug_device) 2>&1
+    dpkg --purge --force-remove-essential --force-depends \
+        $(build_installed_packages debconf '*-perl' perl 'perl-modules-*' 'libperl5*' perl-base) \
+        1>$(debug_device) 2>&1
+
+    rm -rf \
+        /etc/apt \
+        /etc/perl \
+        /var/cache/apt \
+        /var/cache/debconf \
+        /var/lib/apt \
+        /var/lib/ucf \
+        /var/log/apt
+}
+
+# ---------------------------------------------------------------------------------------
 # build_clean() - Clean up obsolete building artifacts and temporary files
 #
 # @global PHP_BASE_PATH
@@ -155,6 +246,7 @@ build)
     build_strip_setuid
     ;;
 clean)
+    build_remove_package_management
     packages_remove_docs_and_caches 1>$(debug_device)
     build_clean
     ;;
