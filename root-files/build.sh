@@ -49,7 +49,7 @@ build_create_user() {
 #
 build_tools() {
     # gpg(-agent) on request for queo/bkk project
-    packages_install netcat-openbsd vim less curl locales locales-all mariadb-client ghostscript gpg gpg-agent unzip nano htop bat hostname ncurses-bin
+    packages_install netcat-openbsd vim less curl locales locales-all mariadb-client ghostscript gpg gpg-agent unzip nano htop hostname ncurses-bin
 }
 
 # ---------------------------------------------------------------------------------------
