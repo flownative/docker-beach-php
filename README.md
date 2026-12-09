@@ -127,7 +127,7 @@ The included tools are:
 | htop        | htop     | A text-mode interactive process viewer                       |
 | MariaDB     | mysql    | MySQL client, including tools like mysqldump and mysqlimport |
 | nano        | nano     | Text editor                                                  |
-| Netcat      | nc       | Universal TCP and UDP tool                                   |
+| Netcat      | nc       | TCP and UDP tool (OpenBSD variant, without `-e`)             |
 | vim         | vi / vim | Text editor                                                  |
 
 ### Image optimization tools
@@ -141,7 +141,7 @@ are available:
 | GIF    | gifsicle, gifdiff, gifview                                                                   |
 | JPEG   | jpegoptim, cjpeg, djpeg, exifautotran, jpegexiforient, jpegtran, rdjpgcom, tjbench, wrjpgcom |
 | PNG    | optipng, pngcrush, pngquant                                                                  |
-| WebP   | cwebp, dwebp, gif2webp, img2webp, vwebp, webpinfo, webpmux                                   |
+| WebP   | cwebp, dwebp, gif2webp, img2webp, webpinfo, webpmux                                          |
 
 ## Cron
 
@@ -190,6 +190,12 @@ All setuid and setgid bits are removed from the binaries in this image
 (and pinned with `dpkg-statoverride`), so no process can escalate its
 privileges, even without `no-new-privileges`.
 
+The image contains no package manager: APT, debconf and Perl are removed
+at the end of the build. dpkg and its database stay, so vulnerability
+scanners can still tell which package versions are installed. As a
+consequence, this image cannot serve as a base for images which install
+additional packages.
+
 When you are running this image with Docker or in a Kubernetes context,
 you can take advantage of the non-root approach by disallowing privilege
 escalation:
@@ -231,9 +237,8 @@ bin/build-and-push.sh --push --php 8.4  # only one PHP branch
 `--build` builds without pushing, `--ref <tag>` builds another tag, and
 `--no-cache` builds from scratch. See `bin/build-and-push.sh --help`.
 
-The script triggers neither `docker-beach-php-k8s` nor
-`versions.flownative.io`. Run the script of the same name in
-`docker-beach-php-k8s` once the images are pushed.
+The script does not notify `versions.flownative.io`; update it by hand
+if needed.
 
 ## Testing this image
 
