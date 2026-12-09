@@ -10,6 +10,12 @@ ARG PHP_BASE_IMAGE
 #
 # The stage runs on the build platform and cross-compiles, so no emulation is
 # involved.
+#
+# Upstream bumps its dependencies only now and then, while golang.org/x/sys
+# and golang.org/x/text regularly receive security fixes. Both are compiled
+# into the binary, so the build requires their latest versions. Go builds
+# with the highest version any module requires, so this takes precedence
+# over the older versions upstream requires.
 
 FROM --platform=$BUILDPLATFORM harbor.flownative.io/docker.io/library/golang:1-alpine AS php-fpm-exporter-builder
 
@@ -20,6 +26,7 @@ ARG TARGETARCH
 WORKDIR /src
 RUN go mod init php-fpm-exporter-build \
     && go get github.com/hipages/php-fpm_exporter@${PHP_FPM_EXPORTER_VERSION} \
+    && go get golang.org/x/sys@latest golang.org/x/text@latest \
     && CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
        go build -ldflags "-X main.commit=${PHP_FPM_EXPORTER_VERSION}" \
        -o /out/php-fpm_exporter github.com/hipages/php-fpm_exporter
