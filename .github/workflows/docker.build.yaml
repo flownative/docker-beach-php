@@ -217,8 +217,8 @@ jobs:
         with:
           token: ${{ secrets.FLOWNATIVE_BOT_TOKEN }}
           repository: flownative/versions.flownative.io
-          event-type: beach-php-images-built
-          client-payload: '{"image_name": "flownative/docker-php/beach-php"}'
+          event-type: image-built
+          client-payload: '{"source": "beach-php"}'
 
       - name: Push heartbeat metric to Grafana Cloud
         if: success()
