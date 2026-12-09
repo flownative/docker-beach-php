@@ -16,11 +16,7 @@ WORKFLOW_FILE=".github/workflows/docker.build.yaml"
 # Like on GitHub, the matrix comes from the workflow on main, while the
 # code is the one of the latest release tag.
 WORKFLOW_REF="origin/main"
-NEXT_STEPS="Images derived from these need to be rebuilt next:
-  docker-beach-php-k8s
-Run bin/build-and-push.sh --push there.
-
-versions.flownative.io is not notified; update it by hand if needed."
+NEXT_STEPS="versions.flownative.io is not notified; update it by hand if needed."
 
 usage() {
     cat <<EOF
